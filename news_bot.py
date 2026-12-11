@@ -46,10 +46,20 @@ def leggi(xml, regola, adesso):
 
 
 def telegram(testo):
-    dati = urllib.parse.urlencode({"chat_id": os.environ["TELEGRAM_CHAT_ID"], "text": testo,
-                                   "parse_mode": "HTML", "disable_web_page_preview": "true"}).encode()
+    """Invia a tutti i Chat ID (separati da virgola). Errore solo se non arriva a nessuno."""
     url = f"https://api.telegram.org/bot{os.environ['TELEGRAM_TOKEN']}/sendMessage"
-    urllib.request.urlopen(url, data=dati, timeout=20).read()
+    destinatari = [c.strip() for c in os.environ["TELEGRAM_CHAT_ID"].split(",") if c.strip()]
+    riusciti = 0
+    for numero, chat in enumerate(destinatari, 1):
+        dati = urllib.parse.urlencode({"chat_id": chat, "text": testo, "parse_mode": "HTML",
+                                       "disable_web_page_preview": "true"}).encode()
+        try:
+            urllib.request.urlopen(url, data=dati, timeout=20).read()
+            riusciti += 1
+        except Exception as e:
+            print(f"ERRORE destinatario {numero}: {e}", file=sys.stderr)
+    if not riusciti:
+        raise RuntimeError("nessun destinatario raggiunto")
 
 
 def messaggio(nome, n):
@@ -97,4 +107,6 @@ def giro():
 
 
 if __name__ == "__main__":
+    if os.environ.get("GITHUB_EVENT_NAME") == "workflow_dispatch":  # avvio a mano = prova
+        telegram("✅ Prova: il bot notizie ti raggiunge.")
     giro()
